@@ -146,8 +146,7 @@ layout_start('Users & Roles', 'users');
                     <?php endforeach; ?>
                 </select></div>
             <div class="field"><label><?= $edit ? 'Password' : 'Password *' ?></label>
-                <input type="text" name="password" <?= $edit ? '' : 'required' ?> minlength="6"
-                       value="<?= e($edit['visible_password'] ?? '') ?>"
+                <input type="password" name="password" <?= $edit ? '' : 'required' ?> minlength="6"
                        placeholder="<?= $edit ? 'Enter new password to change…' : 'Enter password…' ?>"></div>
             <div class="field" style="display:flex; align-items:center; gap:8px; padding-top:22px">
                 <input type="checkbox" id="is_active" name="is_active" style="width:auto"
@@ -164,11 +163,6 @@ layout_start('Users & Roles', 'users');
 <div class="card">
     <div class="card-header-flex">
         <h2>All users (<?= (int) $userTotal ?>)</h2>
-        <?php if ($isAdmin): ?>
-        <div>
-            <button type="button" class="btn btn-sm btn-outline" id="toggleAllPasswordsBtn">Hide passwords</button>
-        </div>
-        <?php endif; ?>
     </div>
     <form class="filters" method="get" style="margin-bottom:14px">
         <div class="field" style="flex:1; min-width:260px"><label>Find users</label>
@@ -180,7 +174,6 @@ layout_start('Users & Roles', 'users');
     <div class="table-wrap"><table id="usersTable">
         <tr>
             <th>Username</th>
-            <?php if ($isAdmin): ?><th>Password</th><?php endif; ?>
             <th>Full name</th>
             <th>Email</th>
             <th>Role</th>
@@ -192,17 +185,6 @@ layout_start('Users & Roles', 'users');
         <?php foreach ($usersPage as $u): ?>
         <tr>
             <td><code class="reg-code" data-no-i18n><?= e($u['username']) ?></code></td>
-            <?php if ($isAdmin): ?>
-            <td>
-                <?php if (!empty($u['visible_password'])): ?>
-                    <span class="pwd-cell-wrap" data-no-i18n>
-                        <code class="reg-code pwd-code" data-pwd="<?= e($u['visible_password']) ?>"><?= e($u['visible_password']) ?></code>
-                    </span>
-                <?php else: ?>
-                    <span class="muted">not set (reset to view)</span>
-                <?php endif; ?>
-            </td>
-            <?php endif; ?>
             <td><?= e($u['full_name'] ?? '—') ?></td>
             <td><?= e($u['email']) ?></td>
             <td><span class="badge badge-info"><?= e($roles[$u['role']] ?? ucfirst($u['role'])) ?></span></td>
@@ -229,7 +211,7 @@ layout_start('Users & Roles', 'users');
                     <button class="btn btn-sm btn-success" type="submit">Unlock</button>
                 </form>
                 <?php endif; ?>
-                <form class="inline" method="post" onsubmit="return submitPwd(this, <?= json_encode((string) ($u['visible_password'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>)">
+                <form class="inline" method="post" onsubmit="return submitPwd(this, '')">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="password">
                     <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
@@ -310,22 +292,6 @@ function submitPwd(form, currentPwd) {
     return true;
 }
 
-(function () {
-    var btn = document.getElementById('toggleAllPasswordsBtn');
-    if (!btn) { return; }
-    var hidden = false;
-    btn.addEventListener('click', function () {
-        hidden = !hidden;
-        document.querySelectorAll('#usersTable .pwd-code').forEach(function (el) {
-            var real = el.getAttribute('data-pwd') || '';
-            el.textContent = hidden ? '••••••••' : real;
-        });
-        btn.textContent = hidden ? 'Show passwords' : 'Hide passwords';
-        if (window.SMS_I18N && window.SMS_I18N.refresh) {
-            window.SMS_I18N.refresh();
-        }
-    });
-})();
 </script>
 
 <?php layout_end(); ?>

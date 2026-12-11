@@ -34,7 +34,7 @@ class Teacher
     {
         $orderBy = $this->validateOrderBy($orderBy);
         $stmt = $this->db->query(
-            "SELECT t.*, u.username AS account_username, u.visible_password AS account_password
+            "SELECT t.*, u.username AS account_username
              FROM teachers t
              LEFT JOIN users u ON u.id = t.user_id
              ORDER BY t.$orderBy"
@@ -68,7 +68,7 @@ class Teacher
             $where[] = 'u.username IS NULL';
         }
 
-        $sql = 'SELECT t.*, u.username AS account_username, u.visible_password AS account_password
+        $sql = 'SELECT t.*, u.username AS account_username
                 FROM teachers t
                 LEFT JOIN users u ON u.id = t.user_id';
         if ($where) {

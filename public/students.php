@@ -650,9 +650,6 @@ layout_start('Students', 'students');
             <td>
                 <?php if (!empty($s['account_username'])): ?>
                     <span class="badge badge-info" data-no-i18n><?= e($s['account_username']) ?></span>
-                    <?php if (auth()->role() === 'admin' && !empty($s['account_password'])): ?>
-                        <div style="margin-top:3px"><small class="muted">pwd:</small> <code class="reg-code" data-no-i18n><?= e($s['account_password']) ?></code></div>
-                    <?php endif; ?>
                 <?php else: ?>
                     <span class="muted">none</span>
                 <?php endif; ?>

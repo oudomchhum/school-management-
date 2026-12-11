@@ -127,9 +127,6 @@ layout_start('Workers', 'workers');
             <td>
                 <?php if (!empty($w['account_username'])): ?>
                     <span class="badge badge-success" data-no-i18n><?= e($w['account_username']) ?></span>
-                    <?php if (auth()->role() === 'admin' && !empty($w['account_password'])): ?>
-                        <div style="margin-top:3px"><small class="muted">pwd:</small> <code class="reg-code" data-no-i18n><?= e($w['account_password']) ?></code></div>
-                    <?php endif; ?>
                 <?php else: ?>
                     <span class="badge badge-warning">No account</span>
                 <?php endif; ?>

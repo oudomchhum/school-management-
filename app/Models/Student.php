@@ -34,7 +34,7 @@ class Student
     {
         $orderBy = $this->validateOrderBy($orderBy);
         $stmt = $this->db->query(
-            'SELECT s.*, c.name AS class_name, u.username AS account_username, u.visible_password AS account_password
+            'SELECT s.*, c.name AS class_name, u.username AS account_username
              FROM students s
              LEFT JOIN classes c ON c.id = s.class_id
              LEFT JOIN users u   ON u.id = s.user_id
@@ -150,7 +150,7 @@ class Student
         $total = (int) $countStmt->fetchColumn();
 
         $offset = max(0, ($page - 1) * $perPage);
-        $sql = "SELECT s.*, c.name AS class_name, u.username AS account_username, u.visible_password AS account_password
+        $sql = "SELECT s.*, c.name AS class_name, u.username AS account_username
                 FROM students s
                 LEFT JOIN classes c ON c.id = s.class_id
                 LEFT JOIN users u   ON u.id = s.user_id

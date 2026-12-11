@@ -22,20 +22,20 @@ class User
         }
         self::$columnChecked = true;
         try {
+            // Plain-text passwords are no longer stored. If an older
+            // database still has the visible_password column, clear it.
             $driver = $db->getAttribute(PDO::ATTR_DRIVER_NAME);
             if ($driver === 'sqlite') {
                 $cols = array_column($db->query('PRAGMA table_info(users)')->fetchAll(), 'name');
-                if (!in_array('visible_password', $cols, true)) {
-                    $db->exec('ALTER TABLE users ADD COLUMN visible_password TEXT DEFAULT NULL');
+                if (in_array('visible_password', $cols, true)) {
+                    $db->exec('UPDATE users SET visible_password = NULL WHERE visible_password IS NOT NULL');
                 }
             } else {
                 $cols = $db->query("SHOW COLUMNS FROM users LIKE 'visible_password'")->fetchAll();
-                if (!$cols) {
-                    $db->exec('ALTER TABLE users ADD COLUMN visible_password VARCHAR(255) DEFAULT NULL AFTER password');
+                if ($cols) {
+                    $db->exec('UPDATE users SET visible_password = NULL WHERE visible_password IS NOT NULL');
                 }
             }
-            $db->exec("UPDATE users SET visible_password = 'admin123' WHERE username = 'admin' AND (visible_password IS NULL OR visible_password = '')");
-            $db->exec("UPDATE users SET visible_password = 'demo123'  WHERE username = 'jdoe'  AND (visible_password IS NULL OR visible_password = '')");
         } catch (\Throwable) {
             // Ignore if read-only or table not yet created
         }
@@ -66,13 +66,13 @@ class User
     public function all(string $orderBy = 'created_at DESC'): array
     {
         $orderBy = $this->validateOrderBy($orderBy);
-        $stmt = $this->db->query("SELECT id, username, email, visible_password, role, full_name, is_active, last_login_at, last_activity, login_failures, locked_until, must_change_password, created_at FROM users ORDER BY $orderBy");
+        $stmt = $this->db->query("SELECT id, username, email, role, full_name, is_active, last_login_at, last_activity, login_failures, locked_until, must_change_password, created_at FROM users ORDER BY $orderBy");
         return $stmt->fetchAll();
     }
 
     public function find(int $id): ?array
     {
-        $stmt = $this->db->prepare('SELECT id, username, email, visible_password, role, full_name, is_active, last_login_at, last_activity, must_change_password FROM users WHERE id = :id LIMIT 1');
+        $stmt = $this->db->prepare('SELECT id, username, email, role, full_name, is_active, last_login_at, last_activity, must_change_password FROM users WHERE id = :id LIMIT 1');
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
         return $row ?: null;
@@ -148,14 +148,13 @@ class User
         $role = (string) ($data['role'] ?? 'student');
         $this->assertValidRole($role);
 
-        $sql = 'INSERT INTO users (username, email, password, visible_password, role, role_id, full_name, is_active, must_change_password)
-                VALUES (:username, :email, :password, :visible_password, :role, :role_id, :full_name, :is_active, :must_change)';
+        $sql = 'INSERT INTO users (username, email, password, role, role_id, full_name, is_active, must_change_password)
+                VALUES (:username, :email, :password, :role, :role_id, :full_name, :is_active, :must_change)';
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
             'username'         => $data['username'],
             'email'            => $data['email'],
             'password'         => password_hash($plainPassword, PASSWORD_BCRYPT),
-            'visible_password' => $plainPassword,
             'role'             => $role,
             'role_id'          => $this->roleIdFor($role),
             'full_name'        => $data['full_name'] ?? null,
@@ -192,10 +191,9 @@ class User
 
     public function updatePassword(int $id, string $plainPassword): bool
     {
-        $stmt = $this->db->prepare('UPDATE users SET password = :p, visible_password = :vp, must_change_password = 0 WHERE id = :id');
+        $stmt = $this->db->prepare('UPDATE users SET password = :p, must_change_password = 0 WHERE id = :id');
         return $stmt->execute([
             'p'  => password_hash($plainPassword, PASSWORD_BCRYPT),
-            'vp' => $plainPassword,
             'id' => $id,
         ]);
     }

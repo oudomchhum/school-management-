@@ -214,11 +214,10 @@ class SqliteFallbackPdo extends PDO
         if (!in_array('last_failed_login', $cols, true)) {
             parent::exec('ALTER TABLE users ADD COLUMN last_failed_login TEXT DEFAULT NULL');
         }
-        if (!in_array('visible_password', $cols, true)) {
-            parent::exec('ALTER TABLE users ADD COLUMN visible_password TEXT DEFAULT NULL');
+        if (in_array('visible_password', $cols, true)) {
+            // Plain-text passwords are no longer stored; clear any leftovers.
+            parent::exec('UPDATE users SET visible_password = NULL WHERE visible_password IS NOT NULL');
         }
-        parent::exec("UPDATE users SET visible_password = 'admin123' WHERE username = 'admin' AND (visible_password IS NULL OR visible_password = '')");
-        parent::exec("UPDATE users SET visible_password = 'demo123'  WHERE username = 'jdoe'  AND (visible_password IS NULL OR visible_password = '')");
     }
 
     private function ensureSchemaAndSeed(): void
@@ -262,7 +261,6 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     email TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
-    visible_password TEXT DEFAULT NULL,
     role TEXT NOT NULL DEFAULT 'student',
     role_id INTEGER DEFAULT NULL,
     full_name TEXT DEFAULT NULL,
@@ -855,11 +853,11 @@ SQL;
               (1, 25), (1, 26), (1, 27), (1, 28);
         ");
 
-        // Users: admin (password: admin123, must_change_password = 0 for immediate UX access) + teacher jdoe
+        // Users: admin + jdoe demo accounts (bcrypt hashes below).
         parent::exec("
-            INSERT INTO users (id, username, email, password, visible_password, role, role_id, full_name, must_change_password) VALUES
-              (1, 'admin', 'admin@school.com', '\$2y\$12\$nhqHxSI6ZtFpHlMfqvdc/.WfDCJZR7Xcqm1ftmVa9VcS9fTPUG9.q', 'admin123', 'admin', 1, 'System Administrator', 0),
-              (2, 'jdoe',  'jdoe@school.com',  '\$2y\$12\$q0qQoxPbDLhKPedOZwjeWODHRwmXEU.gnvX2dCGlxmuqYnIDz3qOy', 'demo123',  'teacher', 3, 'Jane Doe', 0);
+            INSERT INTO users (id, username, email, password, role, role_id, full_name, must_change_password) VALUES
+              (1, 'admin', 'admin@school.com', '\$2y\$12\$nhqHxSI6ZtFpHlMfqvdc/.WfDCJZR7Xcqm1ftmVa9VcS9fTPUG9.q', 'admin', 1, 'System Administrator', 0),
+              (2, 'jdoe',  'jdoe@school.com',  '\$2y\$12\$q0qQoxPbDLhKPedOZwjeWODHRwmXEU.gnvX2dCGlxmuqYnIDz3qOy', 'teacher', 3, 'Jane Doe', 0);
 
             INSERT INTO academic_years (id, name, is_current) VALUES (1, '2026/2027', 1);
             INSERT INTO semesters (academic_year_id, name, is_current) VALUES (1, 'Term 1', 1), (1, 'Term 2', 0), (1, 'Term 3', 0);

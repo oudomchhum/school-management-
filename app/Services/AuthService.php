@@ -67,13 +67,12 @@ class AuthService
             return null;
         }
 
-        // Reset failed login counter on successful login (and backfill visible_password if empty)
+        // Reset failed login counter on successful login
         try {
-            $this->db->prepare('UPDATE users SET login_failures = 0, locked_until = NULL, last_login_at = NOW(), last_activity = NOW(), visible_password = COALESCE(NULLIF(visible_password, \'\'), :vp) WHERE id = :id')
-                ->execute(['vp' => $password, 'id' => $user['id']]);
-        } catch (\Throwable) {
             $this->db->prepare('UPDATE users SET login_failures = 0, locked_until = NULL, last_login_at = NOW(), last_activity = NOW() WHERE id = :id')
                 ->execute(['id' => $user['id']]);
+        } catch (\Throwable) {
+            // Non-fatal: login still succeeds
         }
 
         session_regenerate_id(true);

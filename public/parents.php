@@ -114,9 +114,6 @@ layout_start('Parents & Guardians', 'parents');
             <td>
                 <?php if (!empty($p['account_username'])): ?>
                     <span class="badge badge-info" data-no-i18n><?= e($p['account_username']) ?></span>
-                    <?php if (auth()->role() === 'admin' && !empty($p['account_password'])): ?>
-                        <div style="margin-top:3px"><small class="muted">pwd:</small> <code class="reg-code" data-no-i18n><?= e($p['account_password']) ?></code></div>
-                    <?php endif; ?>
                 <?php else: ?>
                     <span class="muted">none</span>
                 <?php endif; ?>

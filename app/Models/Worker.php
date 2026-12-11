@@ -39,7 +39,7 @@ class Worker
     {
         $orderBy = $this->validateOrderBy($orderBy);
         $stmt = $this->db->query(
-            'SELECT w.*, u.username AS account_username, u.visible_password AS account_password
+            'SELECT w.*, u.username AS account_username
              FROM workers w
              LEFT JOIN users u ON u.id = w.user_id
              ORDER BY w.' . $orderBy
@@ -68,7 +68,7 @@ class Worker
             $params['status'] = $status;
         }
 
-        $sql = 'SELECT w.*, u.username AS account_username, u.visible_password AS account_password
+        $sql = 'SELECT w.*, u.username AS account_username
                 FROM workers w
                 LEFT JOIN users u ON u.id = w.user_id';
         if ($where) {

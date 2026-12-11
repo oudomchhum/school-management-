@@ -5,8 +5,8 @@ for the School Management System.
 
 ## Requirements
 
-- **PHP 8.1+** (project uses `match`, `readonly`-era syntax and `never`;
-  tested on 8.4). Extensions: `pdo_mysql`, `mbstring`; `curl` only when a
+- **PHP 8.1+** (project uses `match` and the `never` return type;
+  tested on 8.2). Extensions: `pdo_mysql`, `mbstring`; `curl` only when a
   real SMS gateway is used.
 - **MySQL 5.7+ / MariaDB 10.3+** (db `student_management`, utf8mb4).
 - No Composer, no Node, no build step.

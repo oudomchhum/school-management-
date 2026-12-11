@@ -13,7 +13,7 @@ USERS
                  └─ PHP BACKEND (app/Controllers + app/Services)
                  │    Student · Teacher · Worker · Classes · Subjects · Enrollments
                  │    Attendance · Grades · Fees & Payments · Reports · Notifications · Users · Audit · Backup
-                      └─ DATA ACCESS (app/Models — PDO, prepared statements only)
+                      └─ DATA ACCESS (app/Models — PDO, prepared statements for user input)
                            └─ MySQL (database/migrations/001_create_tables.sql)
                                 └─ Backup (storage/backups) + Audit Log (audit_logs table)
 ```
@@ -34,8 +34,8 @@ This README is the entry point. The full reference lives in **[`docs/`](docs/)**
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | How to add a module/table/page/route, conventions, reference values. |
 
 ## Tech stack
-- PHP 8.1+ (uses `never`, match, readonly patterns; tested on 8.4)
-- PDO + MySQL/MariaDB, prepared statements everywhere
+- PHP 8.1+ (uses `never` and `match`; tested on 8.2)
+- PDO + MySQL/MariaDB, prepared statements for user input
 - Session auth with **bcrypt** + CSRF tokens on every POST
 - Plain HTML/CSS (single stylesheet, no build step)
 
@@ -241,7 +241,7 @@ modules the current role may open. New roles/grants = one edit in the matrix.
 ## Security features
 - bcrypt password hashing; inactive accounts cannot log in
 - CSRF token on every POST (`csrf_verify()` in bootstrap)
-- prepared statements only; role gating server-side, not just in the UI
+- prepared statements for user input; role gating server-side, not just in the UI
 - session cookie flags (httponly, samesite); ID regeneration on login
 - backup directory HTTP-denied; backup filenames validated against traversal
 
