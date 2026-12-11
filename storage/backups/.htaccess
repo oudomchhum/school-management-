@@ -1,0 +1,3 @@
+# storage/backups — never serve backup files over HTTP.
+# (Apache; on Nginx deny this directory in the server block.)
+Require all denied

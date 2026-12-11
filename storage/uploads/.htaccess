@@ -1,0 +1,6 @@
+# storage/uploads — user-uploaded files live here.
+# Uploaded files must never execute as code on the server.
+# (Apache; on Nginx deny script execution in this location block.)
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|phar|pl|py|cgi|sh|asp|aspx)$">
+    Require all denied
+</FilesMatch>

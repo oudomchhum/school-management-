@@ -42,15 +42,14 @@ layout_start('Backups', 'backup');
 
 <div class="card">
     <h2>Create a backup now</h2>
-    <p class="muted">Dumps every table (schema + data) into a plain <code>.sql</code> file
-        stored on the server. Only the newest 10 files are kept.</p>
+    <p class="muted"><span>Dumps every table (schema + data) into a plain</span> <code>.sql</code> <span>file stored on the server. Only the newest 10 files are kept.</span></p>
     <form method="post" class="mt">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="create">
         <button class="btn" type="submit"><?= sms_icon('database') ?> Backup database</button>
     </form>
-    <p class="muted mt">For unattended scheduled backups, run from the project root:
-        <code>php scripts/backup.php</code> (see README for Task Scheduler / cron).</p>
+    <p class="muted mt"><span>For unattended scheduled backups, run from the project root:</span>
+        <code>php scripts/backup.php</code> <span>(see README for Task Scheduler / cron).</span></p>
 </div>
 
 <div class="card">

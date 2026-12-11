@@ -32,6 +32,11 @@ class TransferController
     {
         $id = $this->model->create($data);
         AuditService::crud('create', 'transfer', $id, 'Transfer for student #' . (int) $data['student_id']);
+        $targetStatus = $data['status'] ?? 'pending';
+        if ($targetStatus !== 'pending') {
+            $byUserId = !empty($data['recorded_by']) ? (int) $data['recorded_by'] : null;
+            $this->setStatus($id, $targetStatus, $byUserId);
+        }
         return $id;
     }
 
@@ -40,13 +45,20 @@ class TransferController
         $ok = $this->model->update($id, $data);
         if ($ok) {
             AuditService::crud('update', 'transfer', $id, 'Transfer #' . $id);
+            if (!empty($data['status'])) {
+                $current = $this->model->find($id);
+                if ($current && $current['status'] !== $data['status']) {
+                    $byUserId = !empty($data['recorded_by']) ? (int) $data['recorded_by'] : null;
+                    $this->setStatus($id, (string) $data['status'], $byUserId);
+                }
+            }
         }
         return $ok;
     }
 
-    public function setStatus(int $id, string $status): bool
+    public function setStatus(int $id, string $status, ?int $byUserId = null): bool
     {
-        $ok = $this->model->setStatus($id, $status);
+        $ok = $this->model->setStatus($id, $status, $byUserId);
         if ($ok) {
             AuditService::log($status, 'transfer', $id, 'Transfer #' . $id . ' set to ' . $status);
         }

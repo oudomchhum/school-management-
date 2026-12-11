@@ -14,11 +14,27 @@ class Attendance
     }
 
     /**
-     * Register for one subject + date, joined with student data.
-     * Optional class filter matches how the roster is assembled.
+     * Register for one subject + date (or general day attendance when $subjectId === 0),
+     * joined with student data. Optional class filter matches how the roster is assembled.
      */
     public function forSubject(int $subjectId, string $date, string $academicYear, ?int $classId = null): array
     {
+        if ($subjectId <= 0) {
+            $sql = 'SELECT a.*, s.reg_number, s.full_name AS student_name
+                    FROM attendance a
+                    JOIN students s ON s.id = a.student_id
+                    WHERE a.subject_id IS NULL AND a.attendance_date = :d';
+            $params = ['d' => $date];
+            if ($classId !== null && $classId > 0) {
+                $sql .= ' AND s.class_id = :cid';
+                $params['cid'] = $classId;
+            }
+            $sql .= ' ORDER BY s.full_name';
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll();
+        }
+
         $sql = 'SELECT a.*, s.reg_number, s.full_name AS student_name
                 FROM attendance a
                 JOIN students s ON s.id = a.student_id
@@ -39,10 +55,39 @@ class Attendance
     /**
      * Upsert one record (student, subject, date) — UNIQUE key makes this idempotent.
      * $sessionId links the mark to its attendance_sessions row (nullable
-     * for legacy data).
+     * for legacy data). Handles NULL subject_id (general daily attendance) safely.
      */
     public function mark(int $studentId, ?int $subjectId, string $date, string $status, ?string $remarks, ?int $recordedBy, ?int $sessionId = null): void
     {
+        if ($subjectId === null || $subjectId <= 0) {
+            $find = $this->db->prepare(
+                'SELECT id FROM attendance
+                 WHERE student_id = :sid AND subject_id IS NULL AND attendance_date = :d
+                 LIMIT 1'
+            );
+            $find->execute(['sid' => $studentId, 'd' => $date]);
+            $existingId = $find->fetchColumn();
+            if ($existingId !== false) {
+                $upd = $this->db->prepare(
+                    'UPDATE attendance
+                     SET session_id = COALESCE(:session_id, session_id),
+                         status = :status,
+                         remarks = :remarks,
+                         recorded_by = :recorded_by
+                     WHERE id = :id'
+                );
+                $upd->execute([
+                    'session_id'  => $sessionId,
+                    'status'      => $status,
+                    'remarks'     => $remarks,
+                    'recorded_by' => $recordedBy,
+                    'id'          => (int) $existingId,
+                ]);
+                return;
+            }
+            $subjectId = null;
+        }
+
         $sql = 'INSERT INTO attendance (student_id, session_id, subject_id, attendance_date, status, remarks, recorded_by)
                 VALUES (:student_id, :session_id, :subject_id, :d, :status, :remarks, :recorded_by)
                 ON DUPLICATE KEY UPDATE
@@ -286,6 +331,51 @@ class Attendance
             ? round(((int) $row['present'] + (int) $row['excused']) / (int) $row['total'] * 100, 1)
             : null;
         return $row;
+    }
+
+    /**
+     * Batch attendance rates for a list of student IDs (one query).
+     * Returns [student_id => ['present', 'absent', 'late', 'excused', 'total', 'rate']].
+     */
+    public function ratesFor(array $studentIds, ?int $subjectId = null): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $studentIds), static fn($id) => $id > 0)));
+        if (!$ids) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $sql = "SELECT student_id,
+                       COALESCE(SUM(status = 'present'), 0) AS present,
+                       COALESCE(SUM(status = 'absent'), 0)  AS absent,
+                       COALESCE(SUM(status = 'late'), 0)    AS late,
+                       COALESCE(SUM(status = 'excused'), 0) AS excused,
+                       COUNT(*)                             AS total
+                FROM attendance
+                WHERE student_id IN ($placeholders)";
+        $params = $ids;
+        if ($subjectId !== null && $subjectId > 0) {
+            $sql .= ' AND subject_id = ?';
+            $params[] = $subjectId;
+        }
+        $sql .= ' GROUP BY student_id';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $out = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $tot = (int) $r['total'];
+            $p   = (int) $r['present'];
+            $e   = (int) $r['excused'];
+            $out[(int) $r['student_id']] = [
+                'present' => $p,
+                'absent'  => (int) $r['absent'],
+                'late'    => (int) $r['late'],
+                'excused' => $e,
+                'total'   => $tot,
+                'rate'    => $tot > 0 ? round(($p + $e) / $tot * 100, 1) : null,
+            ];
+        }
+        return $out;
     }
 
     /**

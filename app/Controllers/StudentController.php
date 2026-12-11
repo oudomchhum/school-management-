@@ -52,24 +52,31 @@ class StudentController
             throw new \InvalidArgumentException('Student not found.');
         }
 
-        // Guard against deleting students with financial history
+        // Guard against deleting students with financial or academic history
         $historyChecks = [
-            'fee_payments' => 'SELECT COUNT(*) FROM fee_payments WHERE student_id = :id',
-            'fee_invoices' => 'SELECT COUNT(*) FROM fee_invoices WHERE student_id = :id',
-            'attendance' => 'SELECT COUNT(*) FROM attendance WHERE student_id = :id',
-            'grades' => 'SELECT COUNT(*) FROM grades WHERE student_id = :id',
+            'fee_payments'    => 'SELECT COUNT(*) FROM fee_payments WHERE student_id = :id',
+            'fee_invoices'    => 'SELECT COUNT(*) FROM fee_invoices WHERE student_id = :id',
+            'school_payments' => 'SELECT COUNT(*) FROM school_payments WHERE student_id = :id',
+            'book_sales'      => 'SELECT COUNT(*) FROM book_sales WHERE student_id = :id',
+            'attendance'      => 'SELECT COUNT(*) FROM attendance WHERE student_id = :id',
+            'grades'          => 'SELECT COUNT(*) FROM grades WHERE student_id = :id',
+            'transfers'       => 'SELECT COUNT(*) FROM transfers WHERE student_id = :id',
         ];
 
         $hasHistory = false;
         $historyTypes = [];
 
         foreach ($historyChecks as $type => $sql) {
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute(['id' => $id]);
-            $count = (int) $stmt->fetchColumn();
-            if ($count > 0) {
-                $hasHistory = true;
-                $historyTypes[] = $type;
+            try {
+                $stmt = $this->db->prepare($sql);
+                $stmt->execute(['id' => $id]);
+                $count = (int) $stmt->fetchColumn();
+                if ($count > 0) {
+                    $hasHistory = true;
+                    $historyTypes[] = $type;
+                }
+            } catch (\PDOException) {
+                // Table not migrated yet — skip check gracefully
             }
         }
 

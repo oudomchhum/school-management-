@@ -109,9 +109,13 @@ if (isset($_GET['print'])) {
 <head>
 <meta charset="UTF-8">
 <title>Investor Report — <?= e(school()) ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="/assets/js/i18n.js" defer></script>
 <style>
     * { box-sizing: border-box; }
-    body { font-family: "Segoe UI", Georgia, serif; color: #111; background: #eef2f7; padding: 24px; font-size: 13.5px; }
+    body { font-family: "Kantumruy Pro", "Battambang", "Segoe UI", Georgia, serif; color: #111; background: #eef2f7; padding: 24px; font-size: 13.5px; }
     .sheet { max-width: 860px; margin: 0 auto; background: #fff; padding: 34px 40px; border: 1px solid #cbd5e1; border-radius: 8px; }
     .school { text-align: center; border-bottom: 3px double #111; padding-bottom: 12px; margin-bottom: 16px; }
     .school h1 { font-size: 22px; letter-spacing: 1px; }
@@ -150,6 +154,7 @@ if (isset($_GET['print'])) {
 </div>
 <div class="sheet">
     <div class="school">
+        <img src="<?= e(school('logo')) ?>" alt="<?= e(school('short')) ?> Logo" style="width:68px;height:68px;object-fit:contain;margin-bottom:6px">
         <h1><?= e(strtoupper(school())) ?></h1>
         <p>Investor Report</p>
         <p>Generated: <?= e($kpis['generated_at']) ?> · Amounts in <?= e(school('currency')) ?></p>

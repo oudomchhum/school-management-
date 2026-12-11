@@ -21,6 +21,35 @@ class Assessment
         $this->db = $db;
     }
 
+    /**
+     * Infer the assessment type ('quiz', 'assignment', 'project', 'exam')
+     * from its label (e.g. "Quiz 1".."Quiz 10", "Assignment 2", "Midterm", "Final")
+     * with fallback to an explicit type if valid.
+     */
+    public static function inferType(string $name, ?string $explicitType = null): string
+    {
+        $clean = strtolower(trim($name));
+        if ($clean !== '') {
+            if (preg_match('/\bquiz\b|^q\s*\d+\b/i', $clean)) {
+                return 'quiz';
+            }
+            if (preg_match('/\b(assign|assignment|homework|hw|task|coursework)\b/i', $clean)) {
+                return 'assignment';
+            }
+            if (preg_match('/\b(project|presentation|lab|practical)\b/i', $clean)) {
+                return 'project';
+            }
+            if (preg_match('/\b(exam|midterm|mid-term|final|test)\b/i', $clean)) {
+                return 'exam';
+            }
+        }
+        $explicit = strtolower(trim((string) $explicitType));
+        if (in_array($explicit, self::TYPES, true)) {
+            return $explicit;
+        }
+        return 'exam';
+    }
+
     /** Assessments already defined for a subject + term (mark sheets). */
     public function forSubject(int $subjectId, string $term): array
     {
@@ -43,8 +72,8 @@ class Assessment
     }
 
     /**
-     * Get-or-create by (subject, term, name). Type falls back to 'exam'
-     * for unknown labels; maxScore is only used on create.
+     * Get-or-create by (subject, term, name). Type is inferred or validated;
+     * if the assessment already exists, keeps type and max_score in sync.
      */
     public function findOrCreate(int $subjectId, string $term, string $name,
                                  string $type = 'exam', float $maxScore = 100.0, ?int $createdBy = null): ?int
@@ -53,17 +82,26 @@ class Assessment
         if ($name === '') {
             return null;
         }
+        $type = self::inferType($name, $type);
+        if ($maxScore <= 0) {
+            $maxScore = 100.0;
+        }
         try {
             $stmt = $this->db->prepare(
-                'SELECT id FROM assessments WHERE subject_id = :sid AND term = :term AND name = :n LIMIT 1'
+                'SELECT id, type, max_score FROM assessments
+                 WHERE subject_id = :sid AND term = :term AND LOWER(name) = LOWER(:n)
+                 LIMIT 1'
             );
             $stmt->execute(['sid' => $subjectId, 'term' => $term, 'n' => $name]);
-            $id = $stmt->fetchColumn();
-            if ($id !== false) {
-                return (int) $id;
-            }
-            if (!in_array($type, self::TYPES, true)) {
-                $type = 'exam';
+            $existing = $stmt->fetch();
+            if ($existing) {
+                $id = (int) $existing['id'];
+                if ($existing['type'] !== $type || abs((float) $existing['max_score'] - $maxScore) > 0.0001) {
+                    $this->db->prepare(
+                        'UPDATE assessments SET type = :t, max_score = :max WHERE id = :id'
+                    )->execute(['t' => $type, 'max' => $maxScore, 'id' => $id]);
+                }
+                return $id;
             }
             $this->db->prepare(
                 'INSERT IGNORE INTO assessments (subject_id, term, name, type, max_score, created_by)
@@ -76,7 +114,8 @@ class Assessment
             if (!$id) {
                 // lost a race → fetch the winner
                 $stmt->execute(['sid' => $subjectId, 'term' => $term, 'n' => $name]);
-                $id = $stmt->fetchColumn();
+                $row = $stmt->fetch();
+                $id = $row ? $row['id'] : false;
             }
             return $id ? (int) $id : null;
         } catch (\PDOException) {

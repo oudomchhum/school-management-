@@ -25,9 +25,9 @@ class AttendanceController
      * Roster of enrolled students for a subject+date, with any existing
      * attendance merged in — the markup sheet the UI renders.
      */
-    public function sheet(int $subjectId, string $date, string $academicYear, ?int $classId = null): array
+    public function sheet(int $subjectId, string $date, string $academicYear, ?int $classId = null, string $search = ''): array
     {
-        return $this->service->sheet($subjectId, $date, $academicYear, $classId);
+        return $this->service->sheet($subjectId, $date, $academicYear, $classId, $search);
     }
 
     /**

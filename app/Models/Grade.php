@@ -19,11 +19,13 @@ class Grade
     public function forSubject(int $subjectId, string $term): array
     {
         $stmt = $this->db->prepare(
-            'SELECT g.*, s.reg_number, s.full_name AS student_name
+            'SELECT g.*, s.reg_number, s.full_name AS student_name,
+                    a.type AS assessment_type
              FROM grades g
              JOIN students s ON s.id = g.student_id
+             LEFT JOIN assessments a ON a.id = g.assessment_id
              WHERE g.subject_id = :sid AND g.term = :term
-             ORDER BY s.full_name, g.assessment'
+             ORDER BY s.full_name, g.id'
         );
         $stmt->execute(['sid' => $subjectId, 'term' => $term]);
         return $stmt->fetchAll();
@@ -33,6 +35,44 @@ class Grade
     {
         $stmt = $this->db->prepare('SELECT * FROM grades WHERE id = :id LIMIT 1');
         $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * Find an existing grade row for a student + subject + term + assessment
+     * so bulk mark-sheet saves can upsert cleanly without duplicates.
+     */
+    public function findForStudentAssessment(int $studentId, int $subjectId, string $term, string $assessment, ?int $assessmentId = null): ?array
+    {
+        if ($assessmentId !== null && $assessmentId > 0) {
+            $stmt = $this->db->prepare(
+                'SELECT * FROM grades
+                 WHERE student_id = :stid AND subject_id = :subid AND term = :term
+                   AND (assessment_id = :aid OR LOWER(assessment) = LOWER(:assess))
+                 ORDER BY id DESC LIMIT 1'
+            );
+            $stmt->execute([
+                'stid'   => $studentId,
+                'subid'  => $subjectId,
+                'term'   => $term,
+                'aid'    => $assessmentId,
+                'assess' => $assessment,
+            ]);
+        } else {
+            $stmt = $this->db->prepare(
+                'SELECT * FROM grades
+                 WHERE student_id = :stid AND subject_id = :subid AND term = :term
+                   AND LOWER(assessment) = LOWER(:assess)
+                 ORDER BY id DESC LIMIT 1'
+            );
+            $stmt->execute([
+                'stid'   => $studentId,
+                'subid'  => $subjectId,
+                'term'   => $term,
+                'assess' => $assessment,
+            ]);
+        }
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -59,6 +99,22 @@ class Grade
 
     public function update(int $id, array $data): bool
     {
+        if (array_key_exists('assessment_id', $data) && !empty($data['assessment_id'])) {
+            $sql = 'UPDATE grades SET
+                        score         = :score,
+                        max_score     = :max_score,
+                        remarks       = :remarks,
+                        assessment_id = :assessment_id
+                    WHERE id = :id';
+            $stmt = $this->db->prepare($sql);
+            return $stmt->execute([
+                'score'         => (float) $data['score'],
+                'max_score'     => (float) ($data['max_score'] ?? 100),
+                'remarks'       => $data['remarks'] ?? null,
+                'assessment_id' => (int) $data['assessment_id'],
+                'id'            => $id,
+            ]);
+        }
         $sql = 'UPDATE grades SET
                     score     = :score,
                     max_score = :max_score,
@@ -85,11 +141,13 @@ class Grade
     public function forStudent(int $studentId): array
     {
         $stmt = $this->db->prepare(
-            'SELECT g.*, sub.code AS subject_code, sub.name AS subject_name
+            'SELECT g.*, sub.code AS subject_code, sub.name AS subject_name, sub.credits,
+                    a.type AS assessment_type
              FROM grades g
              JOIN subjects sub ON sub.id = g.subject_id
+             LEFT JOIN assessments a ON a.id = g.assessment_id
              WHERE g.student_id = :sid
-             ORDER BY g.term DESC, sub.name, g.assessment'
+             ORDER BY g.term DESC, sub.name, g.id'
         );
         $stmt->execute(['sid' => $studentId]);
         return $stmt->fetchAll();
@@ -101,7 +159,11 @@ class Grade
     public function subjectAverages(?int $subjectId = null, string $term = ''): array
     {
         $sql = 'SELECT s.id AS student_id, s.reg_number, s.full_name,
-                       sub.code AS subject_code, sub.name AS subject_name, sub.credits,
+                       sub.id AS subject_id, sub.code AS subject_code, sub.name AS subject_name, sub.credits,
+                       g.term,
+                       COUNT(g.id) AS items,
+                       ROUND(SUM(g.score), 2) AS score_sum,
+                       ROUND(SUM(g.max_score), 2) AS max_sum,
                        ROUND(SUM(g.score) / NULLIF(SUM(g.max_score), 0) * 100, 2) AS percentage
                 FROM grades g
                 JOIN students s ON s.id = g.student_id
@@ -119,7 +181,7 @@ class Grade
         if ($where) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
-        $sql .= ' GROUP BY s.id, s.reg_number, s.full_name, sub.code, sub.name, sub.credits ORDER BY s.full_name, sub.name';
+        $sql .= ' GROUP BY s.id, s.reg_number, s.full_name, sub.id, sub.code, sub.name, sub.credits, g.term ORDER BY s.full_name, sub.name, g.term DESC';
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();

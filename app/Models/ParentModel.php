@@ -37,7 +37,7 @@ class ParentModel
     {
         $orderBy = $this->validateOrderBy($orderBy);
         $stmt = $this->db->query(
-            "SELECT p.*, u.username AS account_username,
+            "SELECT p.*, u.username AS account_username, u.visible_password AS account_password,
                     (SELECT COUNT(*) FROM parent_student ps WHERE ps.parent_id = p.id) AS children_count
              FROM parents p
              LEFT JOIN users u ON u.id = p.user_id
@@ -71,7 +71,7 @@ class ParentModel
             $where[] = 'u.username IS NULL';
         }
 
-        $sql = "SELECT p.*, u.username AS account_username,
+        $sql = "SELECT p.*, u.username AS account_username, u.visible_password AS account_password,
                     (SELECT COUNT(*) FROM parent_student ps WHERE ps.parent_id = p.id) AS children_count
                 FROM parents p
                 LEFT JOIN users u ON u.id = p.user_id";

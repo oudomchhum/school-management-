@@ -1,0 +1,17 @@
+# Local environment — real credentials, never commit
+.env
+
+# Runtime artifacts
+storage/logs/*
+!storage/logs/.gitkeep
+storage/backups/*
+!storage/backups/.htaccess
+storage/uploads/*
+!storage/uploads/.gitkeep
+!storage/uploads/.htaccess
+*.log
+
+# OS cruft
+Thumbs.db
+Desktop.ini
+.DS_Store

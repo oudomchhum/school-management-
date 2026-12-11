@@ -7,6 +7,7 @@
 return [
     'name'        => 'International English Language School',
     'short'       => 'IELS',
+    'logo'        => 'assets/img/logo.png',
     'currency'    => 'USD',
     'force_https' => false, // Set to true for public deployment over HTTPS
 ];

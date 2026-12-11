@@ -574,6 +574,148 @@ if ($role === 'investor'):
     <?php layout_end(); exit;
 endif;
 
+// ================= ACCOUNTANT / FINANCE =================
+if ($role === 'accountant' || $role === 'finance'):
+    $invCtrl = new App\Controllers\InvestorController(db());
+    $kpis    = $invCtrl->summary();
+    $feeInv  = new App\Models\FeeInvoice(db());
+
+    // Every active student (plus anyone who already has an invoice)
+    // with their overall fee position — billed / paid / balance.
+    $studentRows = db()->query(
+        "SELECT s.id, s.full_name, s.reg_number, c.name AS class_name
+         FROM students s
+         LEFT JOIN classes c ON c.id = s.class_id
+         WHERE s.status = 'active' OR s.id IN (SELECT student_id FROM fee_invoices)
+         ORDER BY s.full_name"
+    )->fetchAll();
+    $summaries = $feeInv->summariesFor(array_map(static fn($r) => (int) $r['id'], $studentRows));
+
+    $recentPayments = db()->query(
+        "SELECT p.paid_at, p.amount, p.method, p.type, p.receipt_no, s.full_name, s.reg_number
+         FROM fee_payments p
+         JOIN students s ON s.id = p.student_id
+         ORDER BY p.paid_at DESC, p.id DESC
+         LIMIT 8"
+    )->fetchAll();
+
+    $countPaid = $countBalance = $countNone = 0;
+    foreach ($studentRows as $r) {
+        $st = App\Models\FeeInvoice::overallStatusOf($summaries[(int) $r['id']] ?? []);
+        if ($st === 'paid') { $countPaid++; }
+        elseif ($st === 'none') { $countNone++; }
+        else { $countBalance++; }
+    }
+
+    $inbox = $notifCtrl->inbox($userId, $role);
+    $perm  = new App\Middleware\PermissionMiddleware(auth());
+    $isAccountant = $role === 'accountant';
+
+    layout_start($isAccountant ? 'Accountant Dashboard' : 'Finance Dashboard', 'dashboard');
+    ?>
+
+    <div class="hero">
+        <div>
+            <small><?= $isAccountant ? 'Accountant' : 'Finance' ?> dashboard</small>
+            <h2><?= e(school()) ?></h2>
+            <p>Fees &amp; payments snapshot · amounts in <?= e(school('currency')) ?></p>
+        </div>
+        <div class="hero-actions">
+            <a class="btn btn-outline" href="fees.php"><?= sms_icon('credit-card', 15) ?> Fees &amp; Payments</a>
+            <?php if ($perm->allows('teacher_payments')): ?>
+            <a class="btn btn-outline" href="teacher_payments.php"><?= sms_icon('banknote', 15) ?> Teacher Payments</a>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="stat-grid">
+        <div class="stat"><span class="icon icon-success"><?= sms_icon('wallet', 28) ?></span><div><div class="num"><?= e(money($kpis['collected_month'])) ?></div><div class="lbl">Collected this month · fees + school</div></div></div>
+        <div class="stat"><span class="icon"><?= sms_icon('banknote', 28) ?></span><div><div class="num"><?= e(money($kpis['collected_total'])) ?></div><div class="lbl">Collected all-time</div></div></div>
+        <div class="stat"><span class="icon icon-warning"><?= sms_icon('credit-card', 28) ?></span><div><div class="num"><?= e(money($kpis['outstanding'])) ?></div><div class="lbl">Outstanding fee balance</div></div></div>
+        <div class="stat"><span class="icon <?= $kpis['overdue_count'] > 0 ? 'icon-danger' : 'icon-success' ?>"><?= sms_icon('alert-triangle', 28) ?></span><div><div class="num"><?= (int) $kpis['overdue_count'] ?></div><div class="lbl">Overdue invoices</div></div></div>
+    </div>
+
+    <div class="card">
+        <h2>Student fee records</h2>
+        <?php if (!$studentRows): ?><p class="empty">No students yet.</p><?php else: ?>
+        <div class="table-wrap"><table>
+            <tr><th>Student</th><th>Class</th><th class="right">Billed</th><th class="right">Paid</th><th class="right">Balance</th><th>Status</th></tr>
+            <?php foreach ($studentRows as $r):
+                $sum = $summaries[(int) $r['id']] ?? ['total' => 0.0, 'paid' => 0.0, 'refunded' => 0.0, 'balance' => 0.0];
+                $st  = App\Models\FeeInvoice::overallStatusOf($sum);
+                $badge = ['paid' => 'success', 'partial' => 'warning', 'unpaid' => 'danger', 'none' => 'info'][$st];
+                $label = ['paid' => 'Paid', 'partial' => 'Partial', 'unpaid' => 'Unpaid', 'none' => 'No invoice'][$st];
+            ?>
+            <tr>
+                <td><?= e($r['full_name']) ?> <span class="muted">(<?= e($r['reg_number']) ?>)</span></td>
+                <td><?= e($r['class_name'] ?? '—') ?></td>
+                <td class="right"><?= e(money($sum['total'])) ?></td>
+                <td class="right"><?= e(money((float) $sum['paid'] - (float) $sum['refunded'])) ?></td>
+                <td class="right"><?= e(money($sum['balance'])) ?></td>
+                <td><span class="badge badge-<?= $badge ?>"><?= $label ?></span></td>
+            </tr>
+            <?php endforeach; ?>
+        </table></div>
+        <?php endif; ?>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>Recent fee payments</h2>
+            <?php if (!$recentPayments): ?><p class="empty">No payments recorded yet.</p><?php else: ?>
+            <div class="table-wrap"><table>
+                <tr><th>When</th><th>Student</th><th>Receipt</th><th>Method</th><th class="right">Amount</th></tr>
+                <?php foreach ($recentPayments as $p): ?>
+                <tr>
+                    <td><?= e($p['paid_at']) ?></td>
+                    <td><?= e($p['full_name']) ?> <span class="muted">(<?= e($p['reg_number']) ?>)</span></td>
+                    <td><?= e($p['receipt_no'] ?? '—') ?><?= $p['type'] === 'refund' ? ' <span class="badge badge-warning">refund</span>' : '' ?></td>
+                    <td><?= e(ucwords(str_replace('_', ' ', (string) $p['method']))) ?></td>
+                    <td class="right"><?= e(money($p['amount'])) ?></td>
+                </tr>
+                <?php endforeach; ?>
+            </table></div>
+            <?php endif; ?>
+            <p class="mt"><a class="btn btn-outline btn-sm" href="fees.php">Open Fees &amp; Payments</a></p>
+        </div>
+
+        <div class="card">
+            <h2>Collection health</h2>
+            <div class="progress" style="height:18px">
+                <span style="width:<?= (float) ($kpis['collection_rate'] ?? 0) ?>%"></span>
+            </div>
+            <p class="muted mt">
+                <?= e(money($kpis['fee_paid'])) ?> paid of <?= e(money($kpis['fee_billed'])) ?> billed
+                (<?= $kpis['collection_rate'] !== null ? e((string) $kpis['collection_rate']) . '%' : '—' ?> collection rate)
+            </p>
+            <div class="table-wrap"><table>
+                <tr><td>Students fully paid</td><td class="right"><strong><?= $countPaid ?></strong></td></tr>
+                <tr><td>Students with a balance</td><td class="right"><strong><?= $countBalance ?></strong></td></tr>
+                <tr><td>Students with no invoice yet</td><td class="right"><strong><?= $countNone ?></strong></td></tr>
+            </table></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Latest notifications (<?= (int) $unread ?> unread)</h2>
+        <?php if (!$inbox): ?><p class="empty">Nothing yet.</p><?php else: ?>
+        <div class="table-wrap"><table>
+            <tr><th>Type</th><th>Title</th><th>When</th></tr>
+            <?php foreach (array_slice($inbox, 0, 6) as $n): ?>
+            <tr>
+                <td><span class="badge badge-<?= e($n['type']) ?>"><?= e(ucfirst($n['type'])) ?></span></td>
+                <td><?= e($n['title']) ?><?= !$n['is_read'] ? ' <span class="badge badge-info">new</span>' : '' ?></td>
+                <td class="muted"><?= e($n['created_at']) ?></td>
+            </tr>
+            <?php endforeach; ?>
+        </table></div>
+        <p class="mt"><a class="btn btn-outline btn-sm" href="notifications.php">Open notifications</a></p>
+        <?php endif; ?>
+    </div>
+
+    <?php layout_end(); exit;
+endif;
+
 // ================= ADMIN / REGISTRAR / WORKER =================
 $overview = (new App\Controllers\ReportController(db()))->overview();
 $trend    = (new App\Models\Attendance(db()))->trend(14);

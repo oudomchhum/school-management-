@@ -210,12 +210,16 @@ if ($tab === 'structures') {
         'classFilter' => (int) ($_GET['class_id'] ?? 0),
         'invoices'    => (new App\Models\FeeInvoice(db()))->listing($year, $term, (int) ($_GET['class_id'] ?? 0)),
     ]);
-} elseif ($tab === 'view' && $detail) {
-    view('fees/tab_view', [
-        'detail'   => $detail,
-        'items'    => (new App\Models\FeeInvoice(db()))->items((int) $detail['id']),
-        'payments' => (new App\Models\FeePayment(db()))->forInvoice((int) $detail['id']),
-    ]);
+} elseif ($tab === 'view') {
+    if ($detail) {
+        view('fees/tab_view', [
+            'detail'   => $detail,
+            'items'    => (new App\Models\FeeInvoice(db()))->items((int) $detail['id']),
+            'payments' => (new App\Models\FeePayment(db()))->forInvoice((int) $detail['id']),
+        ]);
+    } else {
+        echo '<div class="card"><p class="empty">Invoice not found.</p></div>';
+    }
 } elseif ($tab === 'payments') {
     view('fees/tab_payments', [
         'outstanding' => array_filter(
