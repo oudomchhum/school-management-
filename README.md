@@ -57,7 +57,7 @@ student-management/
 │   └── seed_demo.php           # demo people + data (run after install.php)
 ├── scripts/
 │   ├── backup.php              # CLI backup for cron / Task Scheduler
-│   └── seed-demo-accounts.php  # one demo login per role (password demo1234)
+│   └── seed-demo-accounts.php  # one demo login per role (local testing only)
 ├── storage/
 │   ├── logs/                   # PHP error log target
 │   └── backups/                # .sql dumps (HTTP-denied via .htaccess)
@@ -123,13 +123,11 @@ Pressing Windows firewall prompts is expected the first time; allow access on
 **Private networks only**. Do not use the PHP development server as a public
 internet deployment server.
 
-## Default admin login
-| Field    | Value      |
-|----------|------------|
-| Username | `admin`    |
-| Password | `admin123` |
+## First login
 
-Change this immediately after first login (Users page → Reset pwd).
+Use the admin account created during installation, then change its password
+immediately (Users page → Reset pwd). Demo accounts are for local testing only —
+delete or re-password them before any real deployment.
 
 ## Roles & permissions
 Defined in `config/permissions.php`:
